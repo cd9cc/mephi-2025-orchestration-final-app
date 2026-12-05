@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# The dashboard ConfigMap has label grafana_dashboard="1"; Grafana's dashboard
+# sidecar (searchNamespace: ALL) loads it automatically within ~1 minute.
+resources:
+  - grafana-dashboard-configmap.yaml

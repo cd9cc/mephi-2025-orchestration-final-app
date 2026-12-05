@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-service
+  namespace: sentiment
+  labels:
+    app: sentiment-api
+    component: api
+spec:
+  # LoadBalancer: in Minikube EXTERNAL-IP stays <pending> until
+  # `minikube tunnel` is running (it needs sudo on the host).
+  type: LoadBalancer
+  selector:
+    app: sentiment-api
+    component: api
+  ports:
+    # The port must be named: ServiceMonitor refers to it by name.
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

@@ -1,0 +1,55 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  compression:
+    enabled: true
+
+spring:
+  application:
+    name: sentiment-api
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+app:
+  ollama:
+    url: ${OLLAMA_URL:http://localhost:11434}
+    model: ${OLLAMA_MODEL:qwen2.5:0.5b}
+    connect-timeout-ms: ${OLLAMA_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-seconds: ${OLLAMA_TIMEOUT_SECONDS:20}
+    max-retries: ${OLLAMA_MAX_RETRIES:1}
+    cache-size: ${SENTIMENT_CACHE_SIZE:1000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  metrics:
+    tags:
+      application: sentiment-api
+    # p95 panels in Grafana use histogram_quantile() over *_bucket series.
+    # Micrometer publishes buckets only when percentiles-histogram is enabled
+    # for the meter (Boot 3 does not enable them by default). The explicit SLO
+    # buckets keep the series count small but give useful latency resolution.
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        sentiment.llm.latency: true
+      slo:
+        http.server.requests: 50ms,100ms,250ms,500ms,1s,2s,5s
+        sentiment.llm.latency: 100ms,250ms,500ms,1s,2s,5s,10s,20s
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+info:
+  app:
+    name: sentiment-api
+    version: 1.0.0
+    description: Sentiment analysis with Ollama LLM and dictionary fallback

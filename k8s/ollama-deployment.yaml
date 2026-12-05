@@ -1,0 +1,63 @@
+# Ollama LLM server with the qwen2.5:0.5b model baked into the image.
+#
+# securityContext: the official alpine/ollama image runs as root and stores
+# models in /root/.ollama. It is acceptable for this local Minikube setup: the
+# container does not mount the host, has no extra capabilities and is only
+# reachable through the ClusterIP Service inside namespace sentiment.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+  namespace: sentiment
+  labels:
+    app: ollama
+spec:
+  replicas: 1
+  # Recreate: a single model server, never two instances at once (memory).
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ollama
+  template:
+    metadata:
+      labels:
+        app: ollama
+    spec:
+      containers:
+        - name: ollama
+          image: localhost:5000/ollama-qwen:0.5b
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 11434
+              protocol: TCP
+          env:
+            - name: OLLAMA_KEEP_ALIVE
+              value: "24h"
+            # The model weights are already in /root/.ollama/models inside the image.
+            - name: OLLAMA_MODELS
+              value: /root/.ollama/models
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2500Mi
+          readinessProbe:
+            httpGet:
+              path: /api/tags
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/tags
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6

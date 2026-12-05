@@ -1,0 +1,184 @@
+# Values for prometheus-community/kube-prometheus-stack (chart 94.x).
+#
+# The cluster is a 2-node Minikube with 4.6 GiB per node, so the stack is
+# deliberately slimmed down:
+#   * 2h retention + emptyDir (no PVC, data is disposable for a demo);
+#   * Alertmanager, etcd, controller-manager, scheduler and kube-proxy scrapers
+#     are disabled (they are not needed for the app dashboard and each target
+#     costs memory / produces noisy DOWN targets under Minikube);
+#   * small resource requests/limits for every component.
+#
+# Usage:
+#   helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
+#     -n monitoring --create-namespace -f monitoring/values.yaml --wait
+
+# ---------------------------------------------------------------------------
+# Global
+# ---------------------------------------------------------------------------
+fullnameOverride: ""
+
+# The chart ships a lot of default dashboards; they are cheap (ConfigMaps) and
+# give a nice out-of-the-box view next to our own dashboard.
+defaultDashboardsEnabled: true
+defaultDashboardsTimezone: utc
+defaultDashboardsEditable: true
+defaultDashboardsInterval: 1m
+
+# ---------------------------------------------------------------------------
+# Alertmanager is not used in this project (no alerting requirements).
+# ---------------------------------------------------------------------------
+alertmanager:
+  enabled: false
+
+# ---------------------------------------------------------------------------
+# Grafana
+# ---------------------------------------------------------------------------
+grafana:
+  enabled: true
+  adminUser: admin
+  adminPassword: mephi-admin
+
+  # Demo environment: no PVC, dashboards are provisioned from ConfigMaps.
+  persistence:
+    enabled: false
+
+  defaultDashboardsEnabled: true
+
+  # Dashboard sidecar: any ConfigMap with label grafana_dashboard="1" in any
+  # namespace (searchNamespace: ALL) is loaded into Grafana within ~1 minute.
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+      provider:
+        allowUiUpdates: false
+    datasources:
+      enabled: true
+      # Alertmanager datasource would point at a disabled service.
+      alertmanager:
+        enabled: false
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  grafana.ini:
+    analytics:
+      reporting_enabled: false
+      check_for_updates: false
+    log:
+      mode: console
+      level: info
+
+  # We already scrape Prometheus itself; the Grafana self ServiceMonitor is
+  # harmless but not needed for the app dashboard.
+  serviceMonitor:
+    enabled: true
+
+# ---------------------------------------------------------------------------
+# Prometheus
+# ---------------------------------------------------------------------------
+prometheus:
+  prometheusSpec:
+    # 2 hours is enough for a demo and keeps the emptyDir small.
+    retention: 2h
+    retentionSize: 1GB
+
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    walCompression: true
+
+    # The ServiceMonitor in namespace sentiment is not labelled with the Helm
+    # release name, so select every ServiceMonitor/PodMonitor/PrometheusRule
+    # in the cluster instead of filtering by Helm labels.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+    # No PVC: data lives in emptyDir and disappears with the pod.
+    storageSpec: {}
+
+    resources:
+      requests:
+        cpu: 300m
+        memory: 512Mi
+      limits:
+        cpu: "1"
+        memory: 1200Mi
+
+# ---------------------------------------------------------------------------
+# Prometheus Operator
+# ---------------------------------------------------------------------------
+prometheusOperator:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+# ---------------------------------------------------------------------------
+# kube-state-metrics — provides kube_deployment_* and kube_horizontalpodautoscaler_*
+# ---------------------------------------------------------------------------
+kubeStateMetrics:
+  enabled: true
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+# ---------------------------------------------------------------------------
+# node-exporter — small DaemonSet on both nodes
+# ---------------------------------------------------------------------------
+nodeExporter:
+  enabled: true
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 64Mi
+
+# ---------------------------------------------------------------------------
+# Kubernetes component scrapers
+# ---------------------------------------------------------------------------
+# Keep the API server, kubelet and CoreDNS (useful, they answer in Minikube).
+kubeApiServer:
+  enabled: true
+kubelet:
+  enabled: true
+coreDns:
+  enabled: true
+
+# Disable components that either do not exist in Minikube's control plane
+# (they are embedded in the kube-apiserver process) or are not needed here.
+# Every disabled target is one less DOWN target and less memory/CPU.
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+# ---------------------------------------------------------------------------
+# CRDs are required for ServiceMonitor; keep the default (install).
+# ---------------------------------------------------------------------------
+crds:
+  enabled: true

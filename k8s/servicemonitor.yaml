@@ -1,0 +1,29 @@
+# Requires the ServiceMonitor CRD from kube-prometheus-stack (phase 4).
+# The label `release: prometheus` matches the Helm release name so that the
+# Prometheus instance picks this ServiceMonitor up.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: sentiment-api
+  namespace: sentiment
+  labels:
+    release: prometheus
+    app: sentiment-api
+    component: api
+spec:
+  # The Service has label app=sentiment-api; use it as the Prometheus job name
+  # so the target is shown as job="sentiment-api" instead of the service name.
+  jobLabel: app
+  selector:
+    matchLabels:
+      app: sentiment-api
+      component: api
+  namespaceSelector:
+    matchNames:
+      - sentiment
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: 15s
+      scrapeTimeout: 10s
+      scheme: http

@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: loadtest
+  namespace: sentiment
+  labels:
+    app: loadtest
+    component: load-generator
+spec:
+  # The job is a one-shot demonstration; keep the pod for 15 minutes after it
+  # finishes so that its logs can be inspected, then let the TTL controller
+  # remove it.
+  ttlSecondsAfterFinished: 900
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app: loadtest
+        component: load-generator
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: fortio
+          image: fortio/fortio:1.77.0
+          imagePullPolicy: IfNotPresent
+          # CPU-only path of the application: engine=local returns immediately
+          # and does not call Ollama. 50 concurrent connections with unlimited
+          # QPS (-qps 0) are enough to push each replica above the 50% CPU
+          # target. The `&` between query parameters is just a character inside
+          # this YAML string; the whole URL is quoted to keep it unambiguous.
+          command:
+            - fortio
+          args:
+            - load
+            - -c
+            - "50"
+            - -t
+            - "180s"
+            - -qps
+            - "0"
+            - "http://app-service/api/sentiment?text=I+love+this+product%2C+it+is+amazing+and+the+service+is+fast+and+reliable.+The+weather+is+nice+today%2C+the+team+is+happy+with+the+result%2C+the+performance+is+excellent+and+the+quality+is+great.+We+recommend+this+service+to+everyone+because+it+is+simple%2C+stable+and+very+useful.+The+support+answers+quickly+and+helps+with+every+question.+This+is+a+wonderful+experience+and+a+positive+result+for+the+whole+team.&engine=local"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi

@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# All resources of phase 3. servicemonitor.yaml needs the ServiceMonitor CRD
+# (installed together with kube-prometheus-stack in phase 4); scripts/03-deploy.sh
+# applies the core resources first and warns if the CRD is still missing.
+resources:
+  - namespace.yaml
+  - ollama-deployment.yaml
+  - ollama-service.yaml
+  - app-deployment.yaml
+  - app-service.yaml
+  - app-ingress.yaml
+  - app-hpa.yaml
+  - servicemonitor.yaml
